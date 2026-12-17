@@ -31,30 +31,40 @@ chunks = splitter.split_text(all_text)
 tokenized_corpus = [list(chunk) for chunk in chunks]
 bm25 = BM25Okapi(tokenized_corpus)
 
-question = input("Ask: ")
-tokenized_query = list(question)
-top_chunks = bm25.get_top_n(tokenized_query, chunks, n=8)
-
-context = "\n\n".join(top_chunks)
-
 client = OpenAI(
     api_key=os.environ.get("DEEPSEEK_API_KEY"),
     base_url="https://api.deepseek.com"
 )
 
-response = client.chat.completions.create(
-    model="deepseek-flash",
-    messages=[
-        {
-            "role": "system",
-            "content": "Answer based only on the provided code context. Explain briefly."
-        },
+messages = [
+    {
+        "role": "system",
+        "content": "Answer based only on the provided code context. Explain briefly."
+    }
+]
+
+while True:
+    question = input("\nAsk (type exit to quit): ")
+    if question == "exit":
+        break
+
+    tokenized_query = list(question)
+    top_chunks = bm25.get_top_n(tokenized_query, chunks, n=8)
+    context = "\n\n".join(top_chunks)
+
+    messages.append(
         {
             "role": "user",
             "content": "Context:\n" + context + "\n\nQuestion: " + question
         }
-    ],
-    stream=False
-)
+    )
 
-print(response.choices[0].message.content)
+    response = client.chat.completions.create(
+        model="deepseek-flash",
+        messages=messages,
+        stream=False
+    )
+
+    answer = response.choices[0].message.content
+    print(answer)
+    messages.append({"role": "assistant", "content": answer})
