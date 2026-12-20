@@ -1,0 +1,23 @@
+{
+  "title": "跨会话记忆（会话外记忆）真实验证",
+  "method": "两个独立 Python 进程：A 建立会话存盘退出，B 重新启动从磁盘恢复后纯指代追问",
+  "phase_A": {
+    "phase": "进程A（首次会话）",
+    "question": "这个项目的检索是怎么做的？",
+    "answer": "## 检索实现方式\n\n核心在 **`retriever.py`**；`ask.py` 和 `eval.py` 共用这份实现。代码注释明确说明：评测与线上必须用同一套检索逻辑，否则评测数字不可信。\n\n### 1. 建索引与切块：`index_files()`\n- 遍历仓库中后缀为 `.py`、`.md`、`.txt` 的文件（由 `_ALLOWED` 定义），跳过 `.venv` 和以点开头的目录\n- 切块用 `RecursiveCharacterTextSplitter`，参数来自模块级常量：`_CHUNK_SIZE = 500` 字符，`_CHUNK_OVERLAP = 50`\n- **两套语料**：`exclude_infra=False`（默认，问答用全量语料）；`exclude_infra=True`（拒答和检索评测用，排除 `_INFRA = {\"retriever.py\", \"refusal.py\", \"memory.py\"}`）。说明：基础设施文件的中文注释会把拒答题分数抬高，实测拒答召回率从 60% 降到 0%；但如果问答时也排除基础设施文件，agent 就无法回答“切块参数多少”。\n\n### 2. 分词：`tokenize(text, mode)`\n正则 `_TOKEN_RE = r\"[\\u4e00-\\u9fff]+|[a-z_][a-z0-9_]*|\\d+\"`，`_CJK` 判断中文段。三种模式：\n- `char`：逐字符切分，不转小写，仅作基线对比\n- `bigram`（默认）：中文切成二元组（“交互问答” → 交互/互问/问答），英文保留整词，零依赖、不用 jieba\n- `hybrid`：在 bigram 基础上再融合文件名信号\n\n### 3. 打分与排序：`Retriever`\n- 构造函数中计算 `self.corpus = [tokenize(c, mode) ...]`，建 `BM25Okapi` 索引（rank_bm25 库），并预处理 `file_tokens`（文件名 stem 的 bigram 集合）\n- `search(query, k)`：先取 `scores()` 原始 BM25 分数；如果是 `hybrid`，则按融合分重排：\n  `0.65 * (score / max_score) + 0.35 * (查询 token 与文件名 token 的覆盖率)`\n  即文件名覆盖率权重为 0.35，用于解决“README 因字多被误召回”的问题\n- 返回 `(排序后的 chunk 下标列表, 原始分数数组)`\n\n### 4. 包装成工具：`ask.py`\n- `TOOLS` 定义 `search_codebase(query, top_k=5)` 的 function calling schema\n- `do_search()` 调用 `retriever.search()`，把结果拼成带 `[文件: xxx]` 来源头的片段文本\n- agent 在 `for _ in range(MAX_TURNS)` 循环里反复调用该工具、更换关键词；直到模型不再发起 `tool_calls` 时给出最终答案\n- 追问含指代词时（`_REFERRAL` 正则命中），先做查询改写，再进检索\n\n### 5. 拒答单独用别的信号\n`refusal.py` 的 `RefusalJudge.score()` 用 **char 模式的 BM25 top1 分数**判断是否拒答，与检索排序解耦；原因是 bigram/hybrid 分数过于尖锐（很多正常题 top1 分数直接为 0），与拒答题混在一起；阈值用 LOOCV 校准并存到 `refusal_threshold.json`。",
+    "search_count": 6,
+    "turn_count_after": 1,
+    "saved_to": "_demo_session.json"
+  },
+  "phase_B": {
+    "phase": "进程B（关闭程序后重新启动）",
+    "restored_turn_count": 1,
+    "restored_history_snippet": "最近的对话：\n  用户问：这个项目的检索是怎么做的？\n  助手答：## 检索实现方式\n\n核心在 **`retriever.py`**；`ask.py` 和 `eval.py` 共用这份实现。代码注释明确说明：评测与线上必须用同一套检索逻辑，否则评测数字不可信。\n\n### 1. 建索引与切块：`index_files()`\n- 遍历仓库中后缀为 `.py`、`.md`、`.txt` 的文件（由 `_ALLOWED` 定义），跳过 `.venv` 和以点开头的目录\n- 切块用 `RecursiveCharacterTextSplitter`，参数来自模块级常量：`_CHUNK_SIZE = 500",
+    "question": "它有几种模式？",
+    "did_rewrite": true,
+    "rewritten_query": "retriever.py 的分词函数 tokenize 有几种模式？",
+    "answer": "`tokenize(text, mode=\"bigram\")` 有 **3 种**模式（定义在 `retriever.py`）：\n\n1. **`char`**：严格复现基线做法，即逐字符切分（`return list(text)`），**不做小写转换**，仅用于基线对比。\n2. **`bigram`**（默认）：先调用 `text.lower()`，再用 `_TOKEN_RE` 切分；中文段切成二元组（单个汉字则单独保留为一个 token），英文和数字保留整词，不依赖 jieba。\n3. **`hybrid`**：在 `bigram` 分词基础上，在 `Retriever.search()` 中按 `0.65 * (score / max_score) + 0.35 * 文件名覆盖率` 进行融合重排（覆盖率按 `q_tok` 与 `self.file_tokens[i]` 的集合交集比例计算）。\n\n注：`hybrid` 的分词分支和 `bigram` 共用同一段代码（`if mode in (\"bigram\", \"hybrid\")`），区别只体现在 `search()` 的排序融合逻辑上；`RefusalJudge` 拒答判断则用 `char` 模式的 top1 分数，与检索排序解耦。",
+    "search_count": 1
+  },
+  "conclusion": "进程B全新启动恢复了1轮记忆；纯指代「它有几种模式」被改写为「retriever.py 的分词函数 tokenize 有几种模式」，仅检索1次即精准作答。证明记忆跨进程存活，不只在同一进程内。"
+}

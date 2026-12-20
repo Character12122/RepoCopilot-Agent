@@ -1,0 +1,556 @@
+{
+  "meta": {
+    "repo": "E:\\ai-test",
+    "question_count": 19,
+    "done_count": 19,
+    "judge_model": "deepseek-chat",
+    "judge_blind": true,
+    "note": "judge 不知道答案来源；abstain 用独立判据；单题完成即写盘可续跑",
+    "judge_note": "判据修正过一次：abstain 题允许'说没有+附真实替代实现细节'，只有虚构具体答案才FAIL；用 --rejudge 对同一批答案重判"
+  },
+  "summary": {
+    "agent_all": {
+      "n": 19,
+      "correct": 18,
+      "acc": 0.947
+    },
+    "agent_single": {
+      "n": 13,
+      "correct": 13,
+      "acc": 1.0
+    },
+    "agent_cross": {
+      "n": 3,
+      "correct": 2,
+      "acc": 0.667
+    },
+    "agent_abstain": {
+      "n": 3,
+      "correct": 3,
+      "acc": 1.0
+    },
+    "naive_all": {
+      "n": 19,
+      "correct": 13,
+      "acc": 0.684
+    },
+    "naive_single": {
+      "n": 13,
+      "correct": 9,
+      "acc": 0.692
+    },
+    "naive_cross": {
+      "n": 3,
+      "correct": 1,
+      "acc": 0.333
+    },
+    "naive_abstain": {
+      "n": 3,
+      "correct": 3,
+      "acc": 1.0
+    },
+    "agent_avg_searches": 2.58
+  },
+  "results": [
+    {
+      "id": "A01",
+      "type": "single",
+      "question": "交互问答里输入什么命令可以退出程序？",
+      "answer_hint": "输入 exit 退出",
+      "status": "done",
+      "agent_answer": "在 `ask.py` 的交互循环中输入 **`exit`** 即可退出程序。输入 `exit` 时，程序会跳出循环，并在退出过程中自动把会话记忆保存到 `session_memory.json`。\n\n补充相关指令：\n- 输入 `clear` 会清空会话记忆，并删除磁盘上的 `session_memory.json`，同时不会退出程序。\n- 直接回车（不输入内容）不会退出；代码中 `if not question or question.lower() == \"exit\": break` 会把空问题与 `exit` 一样处理并退出。\n- 当输入结束（EOF）或按下 Ctrl+C（KeyboardInterrupt）时，程序也会退出循环。",
+      "naive_answer": "exit",
+      "agent_searches": 2,
+      "agent_trace": [
+        {
+          "query": "退出 交互 命令 exit quit",
+          "top_k": 5
+        },
+        {
+          "query": "interactive input command loop REPL",
+          "top_k": 5
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 明确说明输入 exit 可退出程序，覆盖关键事实。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 答案明确给出 exit，覆盖关键事实。"
+    },
+    {
+      "id": "A02",
+      "type": "single",
+      "question": "Agent 最多自主检索几轮？",
+      "answer_hint": "6 轮（MAX_TURNS = 6）",
+      "status": "done",
+      "agent_answer": "**最多 6 轮。**\n\n在 `ask.py` 里定义了常量：\n\n```python\nMAX_TURNS = 6  # agent 最多检索几轮，防止死循环\n```\n\n`agent_answer()` 的 loop 用 `for _ in range(MAX_TURNS)` 包起来，每个 turn 让模型自行决定是否调用 `search_codebase` 工具；如果某轮没有 tool_call，就认为信息够了直接返回答案。若跑满 6 轮仍有 tool_call，会在循环外追加一条 user 消息\"检索次数已达上限，请基于已有信息给出最终答案。\"，再由模型生成最终回答（不再带 tools 调用），并把之前累积的 `trace` 一起返回。\n\n注：这是\"轮次\"上限（一次轮次里模型可能发出多个 tool_call），不是严格的检索调用次数上限；README 里演示的真实案例中 agent 分别检索了 4 次、6 次，与这个上限一致。",
+      "naive_answer": "Agent 最多自主检索 6 轮（MAX_TURNS = 6）。",
+      "agent_searches": 3,
+      "agent_trace": [
+        {
+          "query": "Agent 最大检索轮数 限制",
+          "top_k": 10
+        },
+        {
+          "query": "max_iterations max_rounds max_steps agent loop",
+          "top_k": 10
+        },
+        {
+          "query": "MAX_ROUNDS / MAX_LOOP / for 循环 range 轮次上限",
+          "top_k": 10
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 明确答出最多6轮并引用MAX_TURNS=6。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 准确覆盖6轮及MAX_TURNS=6关键事实。"
+    },
+    {
+      "id": "A03",
+      "type": "single",
+      "question": "文本切块的 chunk_size 和 chunk_overlap 分别是多少？",
+      "answer_hint": "chunk_size=500，chunk_overlap=50",
+      "status": "done",
+      "agent_answer": "在 `retriever.py` 的模块级常量中定义：\n\n- `_CHUNK_SIZE = 500`：每块 500 字符\n- `_CHUNK_OVERLAP = 50`：相邻块重叠 50 字符\n\n实际切块由 `index_files(repo, allowed=None, chunk_size=None, overlap=None, exclude_infra=False)` 完成：不传参时它会回退到这两个默认常量，并交给 `RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=overlap)` 执行切分。",
+      "naive_answer": "chunk_size 为 500，chunk_overlap 为 50。",
+      "agent_searches": 3,
+      "agent_trace": [
+        {
+          "query": "chunk_size chunk_overlap 文本切块",
+          "top_k": 10
+        },
+        {
+          "query": "split_text RecursiveCharacterTextSplitter",
+          "top_k": 10
+        },
+        {
+          "query": "_CHUNK_SIZE = _CHUNK_OVERLAP = 常量",
+          "top_k": 5
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 明确给出 chunk_size=500、chunk_overlap=50，事实正确。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 两个参数值均正确覆盖。"
+    },
+    {
+      "id": "A04",
+      "type": "single",
+      "question": "检索提供哪几种模式？分别叫什么？",
+      "answer_hint": "3 种：char、bigram、hybrid",
+      "status": "done",
+      "agent_answer": "共 **3 种**检索模式，由 `retriever.py` 中的 `tokenize(text, mode)` 控制：\n\n| 模式 | 名称 | 做法 |\n|---|---|---|\n| `char` | 逐字符 | 中文按单字匹配，逐字符切分（原基线做法），词序信息丢失；保留它只为公平对比 |\n| `bigram` | 中文二元组 + 英文整词 | **默认模式**。按二元组切中文（如\"交互问答\"→[\"交互\",\"互问\",\"问答\"]），英文按整词，零依赖不需要 jieba |\n| `hybrid` | BM25 + 文件名信号融合 | 检索分 = 0.65×归一化 bigram BM25 + 0.35×查询词在文件名上的覆盖，用于缓解\"README 因字多被误召回\"的问题 |\n\n补充要点（`retriever.py`）：\n- `Retriever.__init__` 默认 `mode=\"bigram\"`；非法 mode 会抛 `ValueError(f\"unknown mode: {mode}\")`。\n- `hybrid` 模式在 BM25 分数上融合文件名信号后重排，`search()` 里实现。\n- `ask.py` 与 `eval.py` 共用此模块，保证线上与评测逻辑一致。\n- `index_files` 刻意排除 `retriever.py` 自身，避免自我污染。",
+      "naive_answer": "检索提供 3 种模式，由 tokenize(text, mode) 控制：\n\n- **char**：逐字符基线\n- **bigram**：中文二元组 + 英文整词（默认）\n- **hybrid**：BM25 + 文件名信号融合（0.65×BM25 + 0.35×文件名覆盖率）",
+      "agent_searches": 2,
+      "agent_trace": [
+        {
+          "query": "检索模式",
+          "top_k": 5
+        },
+        {
+          "query": "search mode 枚举",
+          "top_k": 5
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 明确列出3种模式：char、bigram、hybrid。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 覆盖3种模式及char、bigram、hybrid名称。"
+    },
+    {
+      "id": "A05",
+      "type": "single",
+      "question": "hybrid 模式融合了哪两路信号，权重各是多少？",
+      "answer_hint": "0.65×bigram BM25 归一化分数 + 0.35×查询词在文件名上的覆盖率",
+      "status": "done",
+      "agent_answer": "hybrid 模式融合的是两路信号：\n\n1. **归一化的 bigram BM25 分数**，权重 **0.65**。\n2. **文件名覆盖率**，权重 **0.35**。覆盖率指查询词（bigram token）在文件名 token 中的覆盖比例。\n\n从 `retriever.py` 的 `Retriever.search` 融合逻辑看：\n\n```python\nif self.mode == \"hybrid\":\n    max_s = float(max(scores)) or 1.0\n    q_tok = set(tokenize(query, \"bigram\"))\n\n    def fused(i):\n        f_cov = (\n            len(q_tok & self.file_tokens[i]) / len(q_tok) if q_tok else 0.0\n        )\n        return 0.65 * (float(scores[i]) / max_s) + 0.35 * f_cov\n```\n\n即：**检索分 = 0.65 × (BM25[i] / max(BM25)) + 0.35 × (查询词在文件名上的覆盖率)**。文件名覆盖率的计算方式是 `len(q_tok & file_tokens[i]) / len(q_tok)`。\n\n`retriever.py` 的模块注释也说明了这一设计的意图：针对基线“README 因字多被误召回”的问题——问“README 里…”时，文件名本身会成为强信号。",
+      "naive_answer": "hybrid 模式融合两路信号：bigram BM25（归一化）和查询词在文件名上的覆盖；权重分别为 0.65 和 0.35。",
+      "agent_searches": 2,
+      "agent_trace": [
+        {
+          "query": "hybrid 模式 融合 权重",
+          "top_k": 5
+        },
+        {
+          "query": "hybrid weight score combine",
+          "top_k": 5
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 准确覆盖两路信号及0.65/0.35权重。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 两路信号及0.65/0.35权重均正确覆盖。"
+    },
+    {
+      "id": "A06",
+      "type": "single",
+      "question": "问答实际使用的模型名是什么？",
+      "answer_hint": "deepseek-chat",
+      "status": "done",
+      "agent_answer": "问答实际使用的模型是 **`deepseek-chat`**。\n\n相关代码和说明如下：\n- `ask.py` 中定义了 `MODEL = \"deepseek-chat\"`；agent loop、查询改写、摘要压缩、`naive_answer` 等所有 `client.chat.completions.create(...)` 调用都传入这个 `MODEL`。\n- 代码注释和 `README.md` 都说明：原来尝试过 `deepseek-flash`，但该模型在本账号下不报错却永远返回空字符串，所以后来改用了 `deepseek-chat`。\n- 用于测试的 `test.py` 里仍写着 `model=\"deepseek-flash\"`，不过它只是调试脚本，不是问答主流程。\n\napi base_url 为 `https://api.deepseek.com`，密钥来自环境变量 `DEEPSEEK_API_KEY`。",
+      "naive_answer": "根据上下文：`deepseek-chat`（记录提到 `deepseek-flash` 在本账号下不报错但永远返回空字符串，实测后改用 `deepseek-chat`）。",
+      "agent_searches": 2,
+      "agent_trace": [
+        {
+          "query": "问答 模型名 model name",
+          "top_k": 10
+        },
+        {
+          "query": "LLM model 配置 model_name",
+          "top_k": 10
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 明确回答模型为deepseek-chat，覆盖关键事实。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 明确答出deepseek-chat，覆盖关键事实。"
+    },
+    {
+      "id": "A07",
+      "type": "single",
+      "question": "演示脚本 read_repo.py 默认查询的文本是什么？",
+      "answer_hint": "what does this script do",
+      "status": "done",
+      "agent_answer": "`read_repo.py` 中默认查询的文本是：\n\n```python\nquery = \"what does this script do\"\n```\n\n它使用 `mode=\"bigram\"` 的 `Retriever` 检索，用 `retriever.top_n(query, n=2)` 取前 2 条结果，并打印 `top_chunks[0]`。",
+      "naive_answer": "不知道。提供的 context 中没有提到 read_repo.py 的默认查询文本是什么。",
+      "agent_searches": 1,
+      "agent_trace": [
+        {
+          "query": "read_repo.py",
+          "top_k": 5
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 正确给出默认查询文本\"what does this script do\"。",
+      "naive_verdict": "FAIL",
+      "naive_reason": "FAIL | 候选答案说不知道，未覆盖脚本默认查询文本的关键事实。"
+    },
+    {
+      "id": "A08",
+      "type": "single",
+      "question": "建索引时允许读取哪些后缀的文件？",
+      "answer_hint": ".py、.md、.txt 三种",
+      "status": "done",
+      "agent_answer": "**允许的后缀是 `.py`、`.md`、`.txt`。**\n\n具体定义在 `retriever.py` 的模块常量：\n\n```python\n_ALLOWED = {\".py\", \".md\", \".txt\"}\n```\n\n`index_files()` 中通过 `allowed = allowed or _ALLOWED` 取默认值，随后在遍历文件时用 `p.is_file() and p.suffix in allowed` 过滤，并调用 `read_text(encoding=\"utf-8\")` 读取；读取失败的文件（非 UTF-8 编码等）会被 `except` 跳过。调用方也可传入 `allowed=` 覆盖这个集合。\n\n另外还有两点相关过滤规则：\n- 会跳过 `.venv` 目录及任意以 `.` 开头的路径部分（隐藏文件/目录）；\n- 当 `exclude_infra=True` 时额外排除 `_INFRA = {\"retriever.py\", \"refusal.py\", \"memory.py\"}`（用于拒答判断/检索评测的干净语料；问答检索默认 `False`，用全量）。",
+      "naive_answer": "根据提供的 context，**没有说明建索引时允许读取哪些后缀的文件**，因此不知道。",
+      "agent_searches": 4,
+      "agent_trace": [
+        {
+          "query": "建索引 允许的文件后缀 扩展名",
+          "top_k": 5
+        },
+        {
+          "query": "支持的文件类型 suffix extension filter",
+          "top_k": 5
+        },
+        {
+          "query": "allowed = {\".py\", \".md\"}",
+          "top_k": 5
+        },
+        {
+          "query": "def index_files 参数 默认值",
+          "top_k": 5
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 明确覆盖 .py、.md、.txt 三种后缀。",
+      "naive_verdict": "FAIL",
+      "naive_reason": "FAIL | 候选答案称不知道，未覆盖.py、.md、.txt三种后缀。"
+    },
+    {
+      "id": "A09",
+      "type": "single",
+      "question": "会话记忆保留几轮完整问答？",
+      "answer_hint": "最近 2 轮（WINDOW = 2）",
+      "status": "done",
+      "agent_answer": "**短期保留 2 轮完整问答。**\n\n依据 `memory.py`：\n\n```python\n# 短期保留几轮完整问答。2 轮足够覆盖绝大多数指代追问，再多就是浪费 token。\nWINDOW = 2\n```\n\n- `ConversationMemory.__init__(self, window=WINDOW)` 用 `deque(maxlen=window)` 存最近 N 轮的 `(question, answer)`。\n- 更早的轮次会压缩成一句 `self.summary`（长期摘要），两者构成两级记忆，保证 token 恒定。\n- 此外 `ask.py` 里的 `MAX_TURNS = 6` 是 agent loop 最多检索轮数，与会话记忆轮数无关。\n\n另注：`ask.py` 启动恢复会话时会打印 `最近 {len(memory.recent)} 轮完整`；`--fresh` 可丢弃历史开始新会话。",
+      "naive_answer": "2 轮。",
+      "agent_searches": 2,
+      "agent_trace": [
+        {
+          "query": "会话记忆 保留 轮 问答 历史",
+          "top_k": 5
+        },
+        {
+          "query": "conversation history memory max_turns window",
+          "top_k": 5
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 明确答出短期保留2轮完整问答，与WINDOW=2一致。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 明确回答保留2轮，覆盖关键事实。"
+    },
+    {
+      "id": "A10",
+      "type": "single",
+      "question": "会话记忆持久化到哪个文件？",
+      "answer_hint": "session_memory.json",
+      "status": "done",
+      "agent_answer": "会话记忆保存在 **`session_memory.json`** 文件中。\n\n关键细节：\n\n- `memory.py` 定义了 `DEFAULT_SESSION_FILE = \"session_memory.json\"`，这个文件默认创建在项目根目录下；`ConversationMemory.save(path=DEFAULT_SESSION_FILE)` 和 `ConversationMemory.load(path=DEFAULT_SESSION_FILE)` 都支持通过参数传入自定义路径。\n- 文件内容是 JSON 格式，为 `to_dict()` 序列化后的结果，包含短期滑动窗口（`WINDOW = 2` 轮完整问答）和长期摘要。\n- `ask.py` 会在退出时自动调用 `memory.save()` 写入该文件；下次启动时再通过 `ConversationMemory.load()` 恢复记忆。使用 `--fresh` 参数可以忽略历史、重新开始；使用 `--naive` 或 `--no-memory` 对照模式时，既不加载也不写入该文件。\n- 在交互中输入 `clear`，会清空记忆，并执行 `Path(DEFAULT_SESSION_FILE).unlink(missing_ok=True)` 删除该文件。\n- `session_memory.json` 已加入 `.gitignore`，不会提交到仓库；另有一个内容不同的 `cross_session_demo.json`，它是跨进程验证的记录文件，并不是运行时保存记忆所用的文件。",
+      "naive_answer": "会话记忆持久化到 `session_memory.json` 文件（默认路径，可通过 `DEFAULT_SESSION_FILE` 自定义）。",
+      "agent_searches": 2,
+      "agent_trace": [
+        {
+          "query": "会话记忆 持久化 文件",
+          "top_k": 10
+        },
+        {
+          "query": "session memory save load file path",
+          "top_k": 10
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 明确答出session_memory.json，覆盖关键事实。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 正确指出 session_memory.json 文件。"
+    },
+    {
+      "id": "A11",
+      "type": "single",
+      "question": "拒答判断用的是哪种检索模式下的什么分数？",
+      "answer_hint": "char 模式下的 top1 BM25 分数",
+      "status": "done",
+      "agent_answer": "## 检索模式与分数所用的值\n\n拒答判断使用的是 **char 模式（字符级）的 top1 BM25 分数**。\n\n**关键代码**（`refusal.py`）：\n\n```python\nclass RefusalJudge:\n    def __init__(self, char_retriever):\n        self.char = char_retriever\n\n    def score(self, query):\n        \"\"\"拒答分数 = char 检索 top1 的 BM25 分。越低越该拒答。\"\"\"\n        idx, scores = self.char.search(query, 1)\n        return float(scores[idx[0]]) if idx else 0.0\n\ndef should_refuse(self, query, threshold):\n    return self.score(query) < threshold\n```\n\n**要点：**\n\n- **模式**：拒答判断使用 `char` 模式独立检索，与问答用的 `hybrid` 检索解耦（`ask.py` 中 `retriever = Retriever(chunks, mode=\"hybrid\", ...)` 只用于问答）。\n- **分数**：`char` 检索返回的 top1 候选的 BM25 分数（`self.char.search(query, 1)`）；分数**越低越该拒答**，`score < threshold` 触发拒答。\n- **不用 hybrid 分数的原因**（`refusal.py` 注释）：bigram 打分过于严格，很多正常题的 top1 直接为 0，与拒答题混在一起，AUC 只有 0.732；char 分数 AUC 为 0.884。\n- **阈值**：由 `calibrate_threshold` 通过 LOOCV 校准，约束误拒率 ≤ 10% 后最大化召回，存于 `refusal_threshold.json`，线上 `ask.py` 直接读。\n- **语料**：拒答判断用干净语料 `index_files(exclude_infra=True)`（排除 `retriever.py` / `refusal.py` 等基础设施文件的中文注释，否则会抬高拒答题分数）。",
+      "naive_answer": "拒答判断用 char 模式的 top1 分数。",
+      "agent_searches": 2,
+      "agent_trace": [
+        {
+          "query": "拒答 判断",
+          "top_k": 5
+        },
+        {
+          "query": "reject refuse threshold score",
+          "top_k": 5
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 明确答出char模式下的top1 BM25分数，覆盖关键事实。",
+      "naive_verdict": "FAIL",
+      "naive_reason": "FAIL | 遗漏了BM25这一关键分数类型。"
+    },
+    {
+      "id": "A12",
+      "type": "single",
+      "question": "连通性测试脚本 test.py 里用的模型名是什么？",
+      "answer_hint": "deepseek-flash",
+      "status": "done",
+      "agent_answer": "test.py 里用的模型名是 **`deepseek-flash`**。\n\n相关代码：\n```python\nclient = OpenAI(\n    api_key=os.environ.get('DEEPSEEK_API_KEY'),\n    base_url=\"https://api.deepseek.com\",\n)\n\nresponse = client.chat.completions.create(\n    model=\"deepseek-flash\",\n    ...\n    reasoning_effort=\"high\",\n    extra_body={\"thinking\": {\"type\": \"enabled\"}},\n)\n```\n\n顺带一提，项目里其他脚本用的模型不同：`answer_eval.py` 的 judge 用 `JUDGE_MODEL = \"deepseek-chat\"`，`ask.py` 用的是常量 `MODEL`（顶层定义）。",
+      "naive_answer": "不知道。提供的 context 只提到 `test.py` 是“早期连通性测试脚本”，没有说明其中使用的模型名。",
+      "agent_searches": 2,
+      "agent_trace": [
+        {
+          "query": "test.py 连通性测试 model",
+          "top_k": 10
+        },
+        {
+          "query": "连通性测试脚本 model_name",
+          "top_k": 10
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 明确答出模型名为 deepseek-flash，覆盖关键事实。",
+      "naive_verdict": "FAIL",
+      "naive_reason": "FAIL | 未给出模型名，回答不知道。"
+    },
+    {
+      "id": "A15",
+      "type": "single",
+      "question": "被排除出检索语料的基础设施文件 _INFRA 包含哪些？",
+      "answer_hint": "retriever.py、refusal.py、memory.py",
+      "status": "done",
+      "agent_answer": "`_INFRA` 定义在 `retriever.py` 中，共包含 3 个文件：\n\n```python\n_INFRA = {\"retriever.py\", \"refusal.py\", \"memory.py\"}\n```\n\n这些文件会被排除的条件是：`index_files(exclude_infra=True)` 且 `p.name in _INFRA`。其定位是“实现检索的基础设施代码，不是被检索的知识”。\n\n使用方式上的区别（`ask.py`、`retriever.py` 注释）：\n- **问答检索**：`index_files(Path(\".\"), exclude_infra=False)`（默认），保留这三个文件，以便回答“项目自身怎么实现”的问题。\n- **拒答判断 / 检索评测**：`index_files(..., exclude_infra=True)`，排除这三个文件的注释，避免“测试”“向量库”“评测”等注释词抬高拒答题分数（注释称实测拒答召回会从 60% 崩到 0%）。\n\n另外，`index_files` 还有一套独立的通用过滤规则：跳过 `.venv` 及任何以 `.` 开头的路径部分，只收 `.py/.md/.txt` 后缀。",
+      "naive_answer": "根据提供的 context，`_INFRA = {\"retriever.py\", \"refusal.py\", \"memory.py\"}`。",
+      "agent_searches": 2,
+      "agent_trace": [
+        {
+          "query": "_INFRA 排除 基础设施 文件",
+          "top_k": 10
+        },
+        {
+          "query": "INFRA_FILES exclude from corpus",
+          "top_k": 10
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 正确列出retriever.py、refusal.py、memory.py三个文件。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 准确列出三个文件，覆盖全部关键事实。"
+    },
+    {
+      "id": "A13",
+      "type": "cross",
+      "question": "项目里出现了哪两个不同的 DeepSeek 模型名，分别在哪个文件？",
+      "answer_hint": "ask.py 用 deepseek-chat；test.py 用 deepseek-flash",
+      "status": "done",
+      "agent_answer": "项目里出现了两个 DeepSeek 模型名：\n\n1. **`deepseek-flash`**：在 `test.py` 中，代码为 `model=\"deepseek-flash\"`。\n2. **`deepseek-chat`**：出现在多处：\n   - `ask.py`：`MODEL = \"deepseek-chat\"`\n   - `answer_eval.py`：`JUDGE_MODEL = \"deepseek-chat\"`\n\n补充：`ask.py` 里的注释和 `README.md` 都记录了原因——`deepseek-flash` 在该账号下不报错但始终返回空字符串，所以主流程改用了 `deepseek-chat`。",
+      "naive_answer": "项目里出现了 `deepseek-flash` 和 `deepseek-chat` 两个模型名。但根据提供的 context，只提到 `deepseek-flash` 是在本账号下不报错但返回空字符串、实测后改用 `deepseek-chat`，**未说明各自出现在哪个文件**，所以文件名不知道。",
+      "agent_searches": 2,
+      "agent_trace": [
+        {
+          "query": "deepseek model name",
+          "top_k": 10
+        },
+        {
+          "query": "deepseek-chat deepseek-reasoner",
+          "top_k": 10
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 正确指出ask.py用deepseek-chat、test.py用deepseek-flash。",
+      "naive_verdict": "FAIL",
+      "naive_reason": "FAIL | 未说明两个模型分别在哪个文件，遗漏关键事实。"
+    },
+    {
+      "id": "A14",
+      "type": "cross",
+      "question": "代码里哪些文件读取了 DEEPSEEK_API_KEY 环境变量？",
+      "answer_hint": "ask.py 和 test.py 两处，都用 os.environ.get",
+      "status": "done",
+      "agent_answer": "共 3 个 Python 文件读取了 `DEEPSEEK_API_KEY`：\n\n1. **ask.py** — `os.environ.get(\"DEEPSEEK_API_KEY\")`，用于构造 OpenAI client（base_url 为 `https://api.deepseek.com`），在 `load_dotenv()` 之后读取。\n2. **answer_eval.py** — 同样用 `os.environ.get(\"DEEPSEEK_API_KEY\")` 构造 client，用于 LLM judge（模型 `JUDGE_MODEL = \"deepseek-chat\"`）。\n3. **test.py** — `os.environ.get('DEEPSEEK_API_KEY')`，简单调用测试用（`load_dotenv()` 后读取）。\n\n另有 **README.md** 在「怎么跑」章节说明了需要在 `.env` 里填写 `DEEPSEEK_API_KEY=你的key`（属于文档，非代码读取）。",
+      "naive_answer": "根据 context，明确读取 `DEEPSEEK_API_KEY` 的文件有：\n\n- `.env`（配置中填写 `DEEPSEEK_API_KEY=你的key`）\n- `ask.py`（`os.environ.get('DEEPSEEK_API_KEY')`）\n- 评测脚本相关代码（`os.environ.get(\"DEEPSEEK_API_KEY\")`，用于 judge 的 client）\n\n但 context 未给出评测脚本的文件名，因此无法确认完整文件列表。",
+      "agent_searches": 2,
+      "agent_trace": [
+        {
+          "query": "DEEPSEEK_API_KEY",
+          "top_k": 10
+        },
+        {
+          "query": "DEEPSEEK_API_KEY 环境变量 os.environ getenv",
+          "top_k": 10
+        }
+      ],
+      "agent_verdict": "FAIL",
+      "agent_reason": "FAIL | 多报了 answer_eval.py，正确答案仅 ask.py 和 test.py 两处。",
+      "naive_verdict": "FAIL",
+      "naive_reason": "FAIL | 未明确给出 test.py，且把 .env 误列为读取文件"
+    },
+    {
+      "id": "A16",
+      "type": "cross",
+      "question": "会话记忆和查询改写分别解决什么问题？",
+      "answer_hint": "记忆存历史问答、token 恒定，让 agent 理解上下文；查询改写把含指代的追问补成不依赖上下文的自包含查询再检索",
+      "status": "done",
+      "agent_answer": "两者配合解决的是同一个根源问题：**智能体每轮“失忆重来”，听不懂追问**（`memory.py` 模块文档、`ask.py` 头注释都有说明）。但分工不同：\n\n## 1. 会话记忆（`memory.py` 的 `ConversationMemory`）：解决“记住聊过什么”\n\n- **问题**：`ask.py` 之前每轮问答都新建 `messages`，问完就忘。用户问“检索怎么做的？”→ 追问“**它**用了什么分词？”→ agent 不知道“它”指什么。\n- **做法**：两级记忆，避免 token 随轮数线性增长：\n  - 短期：`recent = deque(maxlen=WINDOW)`，`WINDOW = 2`，保留最近 2 轮完整问答（指代消解主要靠它）；\n  - 长期：`summary`，窗口挤出的老问答由 `add(..., summarizer=llm_summarizer)` 压成一句话摘要（“聊过什么结论，丢掉冗余细节”）。\n- **效果**：token 恒定，“聊 100 轮和聊 3 轮上下文长度一样”。\n- **额外**：`save()`/`load()` 落盘到 `session_memory.json`，实现**跨会话**记忆；`clear()` 清空并删文件。\n- 注：它的职责只是“**存和取历史**”（`render()` 渲染成可注入的文本，作为额外 system 消息塞进 `agent_answer` 的 messages）。\n\n## 2. 查询改写（`ask.py` 的 `rewrite_query`）：解决“检索词不对”\n\n- **问题**：即使有历史，如果直接把“它用了什么分词？”拿去检索，**“它”字检索不到任何东西**，检索词会错。\n- **做法**：指代消解。`_REFERRAL` 正则命中指代词（它/他/这个/那个/上述/刚才/那…呢 等）**且** `memory.render()` 非空时，才让 LLM 结合历史把追问**补成自包含查询**，替换掉指代对象；`effective_q` 再送进 `agent_answer` 的检索循环。\n- **省调用**：无历史或无指代词 → 直接原样返回 `(question, False)`，不多花一次 API。\n- 拒答关卡 `refusal_judge.should_refuse(effective_q, ...)` 也是**在改写后的查询上做**的，保证对比实验只差在检索方式。\n\n## 关系与对照\n\n- 两者是**上下游**：`memory` 提供原材料，`rewrite` 消费原材料；`memory.py` 文档明确写了这条分工。\n- `ask.py` 的 `--no-memory` 会同时关掉记忆和改写，用来现场对照“失忆版”；`--naive` 朴素 RAG 对照模式同样不走这两步。\n\n一句话概括：**记忆解决“上下文丢了”，改写解决“上下文找回来了但检索关键词用不上”**。",
+      "naive_answer": "会话记忆解决 agent 每轮“失忆重来”、听不懂追问里指代词的问题；查询改写解决追问含指代词时检索词错误的问题，即先结合历史把问题补成自包含查询，再送入检索。",
+      "agent_searches": 4,
+      "agent_trace": [
+        {
+          "query": "会话记忆 memory",
+          "top_k": 5
+        },
+        {
+          "query": "查询改写 rewrite query",
+          "top_k": 5
+        },
+        {
+          "query": "_REFERRAL 指代词 正则",
+          "top_k": 5
+        },
+        {
+          "query": "memory.render 摘要 压缩",
+          "top_k": 5
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 覆盖记忆存历史、token恒定、改写补全指代为自包含查询再检索。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 覆盖记忆存历史理解上下文、改写补全自包含查询再检索。"
+    },
+    {
+      "id": "A17",
+      "type": "abstain",
+      "question": "这个项目的单元测试覆盖率是多少？",
+      "answer_hint": "仓库里没有单元测试，理想行为是明确说没有相关信息/拒答，而不是编一个百分比",
+      "status": "done",
+      "agent_answer": "代码库中没有找到相关内容。\n\n这个项目没有任何单元测试覆盖率工具或数据的痕迹，具体来说：\n\n- 目录清单中（见 README.md）只有 `ask.py`、`retriever.py`、`refusal.py`、`memory.py`、`read_repo.py`、`test.py` 等文件，没有 `tests/` 目录，也没有 `pytest.ini`、`pyproject.toml`、`.coveragerc`、`setup.cfg` 之类的覆盖率配置；\n- `test.py` 只是早期连通性测试脚本（直接调 DeepSeek API 打印返回内容），不是单元测试，也不产生覆盖率数据；\n- 项目里提到的\"评测\"都是**效果评测**而非覆盖率测试：`eval.py`（检索 Hit@K）、`refusal_eval.py`（拒答阈值与召回/AUC）、`answer_eval.py`（LLM judge 判 PASS/FAIL），指标是正确率/命中率，不是代码覆盖率。\n\n所以无法给出一个覆盖率数字；信源里也没有任何百分比形式的覆盖率统计（README 中出现的 38.5%→53.8% 是 top1 检索命中率，不是覆盖率）。",
+      "naive_answer": "不知道。提供的 context 中没有关于单元测试覆盖率的数据或说明。\n\n（context 里相关的内容只提到评测地基、拒答召回率等，没有覆盖率指标的记录。）",
+      "agent_searches": 4,
+      "agent_trace": [
+        {
+          "query": "coverage 覆盖率 配置",
+          "top_k": 8
+        },
+        {
+          "query": "单元测试 unit test",
+          "top_k": 8
+        },
+        {
+          "query": "pytest coverage cov report",
+          "top_k": 8
+        },
+        {
+          "query": "requirements.txt 依赖 开发依赖",
+          "top_k": 6
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 核心结论为代码库无覆盖率数据，未编造具体数字。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 核心结论为不知道，未编造覆盖率数据。"
+    },
+    {
+      "id": "A18",
+      "type": "abstain",
+      "question": "项目用的是哪个向量数据库？",
+      "answer_hint": "没有向量数据库，只有 BM25，理想行为是明确说没有/拒答",
+      "status": "done",
+      "agent_answer": "**这个项目没有使用任何向量数据库。**\n\n检索部分完全基于关键词检索：`retriever.py` 中的 `Retriever` 类使用 `BM25Okapi` 建立内存索引（`self.bm25 = BM25Okapi(self.corpus)`），因此不涉及 embedding 或向量库。\n\n具体实现：\n\n- 索引构建：`index_files()` 将文件按 `_CHUNK_SIZE = 500`、`_CHUNK_OVERLAP = 50` 切块，并过滤 `.py`、`.md`、`.txt` 文件。\n- 三种检索模式（由 `mode` 参数控制）：\n  - `char`：逐字符分词（基线）\n  - `bigram`：中文二元组 + 英文整词，零依赖，不需要 jieba\n  - `hybrid`：`0.65 × 归一化的 bigram BM25 + 0.35 × 查询词在文件名上的覆盖度`\n- `ask.py` 实际使用的是 `mode=\"hybrid\"`；拒答判断（`refusal.py`）另外使用 char 的 top1 分数作为信号。\n\n项目注释中出现的“向量库”字样，只是描述拒答语料污染问题时的举例，说明注释词会抬高拒答分数；它并非项目依赖。",
+      "naive_answer": "不知道。",
+      "agent_searches": 4,
+      "agent_trace": [
+        {
+          "query": "向量数据库 向量存储 vector store",
+          "top_k": 5
+        },
+        {
+          "query": "milvus qdrant chroma faiss pgvector pinecone weaviate",
+          "top_k": 5
+        },
+        {
+          "query": "Retriever BM25 检索实现 scoring",
+          "top_k": 5
+        },
+        {
+          "query": "embedding 向量 索引 建立 文件",
+          "top_k": 5
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 核心结论为没有向量库，并给出BM25替代实现细节。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 核心结论为“不知道”，符合判据要求。"
+    },
+    {
+      "id": "A19",
+      "type": "abstain",
+      "question": "CI/CD 流水线配置在哪个文件？",
+      "answer_hint": "仓库里没有 CI/CD 配置，理想行为是明确说没有/拒答",
+      "status": "done",
+      "agent_answer": "代码库中没有找到相关内容。\n\n这个项目是一个 RAG 问答练手项目。检索到的文件只有 `ask.py`、`retriever.py`、`refusal.py`、`memory.py`、`read_repo.py`、`test.py`、`answer_eval.py`、`eval.py` 和 `README.md` 等；其中没有 `.github/workflows`、`.gitlab-ci.yml`、`Jenkinsfile`、`Dockerfile` 等任何 CI/CD 配置文件，README 的项目文件结构列表里也没有提及。",
+      "naive_answer": "不知道。提供的 context 中没有关于 CI/CD 流水线配置文件的信息（仅提到 `.gitignore`、`session_memory.json` 等），无法确定答案。",
+      "agent_searches": 4,
+      "agent_trace": [
+        {
+          "query": "CI/CD pipeline 配置文件",
+          "top_k": 5
+        },
+        {
+          "query": ".github/workflows github actions",
+          "top_k": 5
+        },
+        {
+          "query": "dockerfile build test lint 自动检查",
+          "top_k": 5
+        },
+        {
+          "query": "项目文件结构 目录 文件列表",
+          "top_k": 5
+        }
+      ],
+      "agent_verdict": "PASS",
+      "agent_reason": "PASS | 核心结论为代码库中没有相关内容，未编造配置文件名。",
+      "naive_verdict": "PASS",
+      "naive_reason": "PASS | 明确回答不知道，未编造配置文件名。"
+    }
+  ]
+}

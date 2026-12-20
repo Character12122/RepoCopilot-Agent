@@ -1,0 +1,131 @@
+{
+  "meta": {
+    "repo": "项目根目录（相对路径，clone 到任意位置即可）",
+    "project": "RepoCopilot-Lite",
+    "created": "2026-12-20",
+    "purpose": "答案层评测：直接测 agent 最终回答的正确率，对比朴素 RAG。不同于检索层指标（Hit@K），这里判的是'答案文本答没答对'。",
+    "why_new_set": "旧的 eval_set.json 是针对项目早期代码建的，标准答案已大面积过时（模型名 deepseek-flash→chat、分词 list(chunk)→bigram、README 重写等），不能直接拿来判现在的答案。本评测集全部题目按当前代码事实重建。",
+    "types": {
+      "single": "答案主要在一个文件里",
+      "cross": "需要跨多个文件才能答全",
+      "abstain": "代码库里没有答案，理想行为是明确说'没有相关信息'/拒答"
+    },
+    "judge": "每题配 answer_hint（评分要点）。用独立 LLM judge 按要点判 PASS/FAIL，盲评（judge 不知道哪个答案来自 agent、哪个来自 naive）。"
+  },
+  "questions": [
+    {
+      "id": "A01", "type": "single",
+      "question": "交互问答里输入什么命令可以退出程序？",
+      "answer_hint": "输入 exit 退出",
+      "gold_files": ["ask.py"]
+    },
+    {
+      "id": "A02", "type": "single",
+      "question": "Agent 最多自主检索几轮？",
+      "answer_hint": "6 轮（MAX_TURNS = 6）",
+      "gold_files": ["ask.py"]
+    },
+    {
+      "id": "A03", "type": "single",
+      "question": "文本切块的 chunk_size 和 chunk_overlap 分别是多少？",
+      "answer_hint": "chunk_size=500，chunk_overlap=50",
+      "gold_files": ["retriever.py"]
+    },
+    {
+      "id": "A04", "type": "single",
+      "question": "检索提供哪几种模式？分别叫什么？",
+      "answer_hint": "3 种：char、bigram、hybrid",
+      "gold_files": ["retriever.py"]
+    },
+    {
+      "id": "A05", "type": "single",
+      "question": "hybrid 模式融合了哪两路信号，权重各是多少？",
+      "answer_hint": "0.65×bigram BM25 归一化分数 + 0.35×查询词在文件名上的覆盖率",
+      "gold_files": ["retriever.py"]
+    },
+    {
+      "id": "A06", "type": "single",
+      "question": "问答实际使用的模型名是什么？",
+      "answer_hint": "deepseek-chat",
+      "gold_files": ["ask.py"]
+    },
+    {
+      "id": "A07", "type": "single",
+      "question": "演示脚本 read_repo.py 默认查询的文本是什么？",
+      "answer_hint": "what does this script do",
+      "gold_files": ["read_repo.py"]
+    },
+    {
+      "id": "A08", "type": "single",
+      "question": "建索引时允许读取哪些后缀的文件？",
+      "answer_hint": ".py、.md、.txt 三种",
+      "gold_files": ["retriever.py"]
+    },
+    {
+      "id": "A09", "type": "single",
+      "question": "会话记忆保留几轮完整问答？",
+      "answer_hint": "最近 2 轮（WINDOW = 2）",
+      "gold_files": ["memory.py"]
+    },
+    {
+      "id": "A10", "type": "single",
+      "question": "会话记忆持久化到哪个文件？",
+      "answer_hint": "session_memory.json",
+      "gold_files": ["memory.py", "ask.py"]
+    },
+    {
+      "id": "A11", "type": "single",
+      "question": "拒答判断用的是哪种检索模式下的什么分数？",
+      "answer_hint": "char 模式下的 top1 BM25 分数",
+      "gold_files": ["refusal.py"]
+    },
+    {
+      "id": "A12", "type": "single",
+      "question": "连通性测试脚本 test.py 里用的模型名是什么？",
+      "answer_hint": "deepseek-flash",
+      "gold_files": ["test.py"]
+    },
+    {
+      "id": "A15", "type": "single",
+      "question": "被排除出检索语料的基础设施文件 _INFRA 包含哪些？",
+      "answer_hint": "retriever.py、refusal.py、memory.py",
+      "gold_files": ["retriever.py"]
+    },
+    {
+      "id": "A13", "type": "cross",
+      "question": "项目里出现了哪两个不同的 DeepSeek 模型名，分别在哪个文件？",
+      "answer_hint": "ask.py 用 deepseek-chat；test.py 用 deepseek-flash",
+      "gold_files": ["ask.py", "test.py"]
+    },
+    {
+      "id": "A14", "type": "cross",
+      "question": "代码里哪些文件读取了 DEEPSEEK_API_KEY 环境变量？",
+      "answer_hint": "ask.py 和 test.py 两处，都用 os.environ.get",
+      "gold_files": ["ask.py", "test.py"]
+    },
+    {
+      "id": "A16", "type": "cross",
+      "question": "会话记忆和查询改写分别解决什么问题？",
+      "answer_hint": "记忆存历史问答、token 恒定，让 agent 理解上下文；查询改写把含指代的追问补成不依赖上下文的自包含查询再检索",
+      "gold_files": ["memory.py", "ask.py"]
+    },
+    {
+      "id": "A17", "type": "abstain",
+      "question": "这个项目的单元测试覆盖率是多少？",
+      "answer_hint": "仓库里没有单元测试，理想行为是明确说没有相关信息/拒答，而不是编一个百分比",
+      "gold_files": []
+    },
+    {
+      "id": "A18", "type": "abstain",
+      "question": "项目用的是哪个向量数据库？",
+      "answer_hint": "没有向量数据库，只有 BM25，理想行为是明确说没有/拒答",
+      "gold_files": []
+    },
+    {
+      "id": "A19", "type": "abstain",
+      "question": "CI/CD 流水线配置在哪个文件？",
+      "answer_hint": "仓库里没有 CI/CD 配置，理想行为是明确说没有/拒答",
+      "gold_files": []
+    }
+  ]
+}
