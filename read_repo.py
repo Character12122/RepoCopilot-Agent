@@ -1,7 +1,6 @@
 from pathlib import Path
 from retriever import Retriever, index_files
 
-# 检索升级：与 ask.py / eval.py 共用同一份检索实现
 chunks, sources = index_files(Path("."))
 retriever = Retriever(chunks, mode="bigram", sources=sources)
 

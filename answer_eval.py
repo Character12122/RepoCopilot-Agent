@@ -1,23 +1,3 @@
-"""
-STEP 6 答案层评测 —— 直接测"最终答案对不对"，对比 Agent vs 朴素 RAG。
-
-为什么需要这一层：
-  之前所有评测（eval.py / refusal_eval.py）测的都是检索中间指标（Hit@K / AUC），
-  它们回答的是"正确的文件有没有被检索到"，但面试官真正关心的是"最后给用户的答案对不对"。
-  检索命中 ≠ 答案正确（拼接、理解、拒答都会影响）。这一层补上这个缺口。
-
-怎么判分（严谨性设计）：
-  1. 对每题分别跑 agent_answer（工具调用 loop）和 naive_answer（固定检索一次），拿到两份真实答案。
-  2. 用独立 LLM judge 按 answer_hint（评分要点）判 PASS/FAIL。
-  3. 盲评：judge 只看"问题 + 要点 + 候选答案"，不知道答案来自哪个模式，避免偏好。
-  4. abstain 题用不同判据：明确说"没有/拒答"才算 PASS，编造答案算 FAIL。
-  5. 单题完成即写盘，支持断点续跑（API 调用多，防中途失败丢结果）。
-
-诚实披露的局限（README 会写）：
-  · judge 和被测用的是同一个模型，存在 self-preference 风险；
-  · 用"是否覆盖要点"这种客观判据而非主观质量打分，把偏差压到较小；
-  · 样本 19 题，是练手项目规模，不是论文级结论。
-"""
 
 import os
 import sys
@@ -27,10 +7,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 from openai import OpenAI
 
-# 用"脚本自身所在目录"定位项目根，而不是写死绝对路径——
-# 这样面试官 clone 到任何盘符/目录都能直接跑，不用改代码。
 PROJECT = Path(__file__).resolve().parent
-os.chdir(PROJECT)  # ask.py 顶层用 Path(".") 建索引、读 .env，必须在项目目录
+os.chdir(PROJECT)
 sys.path.insert(0, str(PROJECT))
 load_dotenv()
 
@@ -52,10 +30,6 @@ OUT = PROJECT / "answer_eval_result.json"
 
 
 def judge(question, hint, qtype, answer):
-    """
-    独立判分：返回 (verdict, 原始judge输出)。
-    盲评——prompt 里不透露答案来自 agent 还是 naive。
-    """
     if qtype == "abstain":
         criteria = (
             "这道题在代码库里没有答案。\n"
@@ -141,7 +115,6 @@ def main():
     questions = json.loads(SET.read_text(encoding="utf-8"))["questions"]
 
     if args.rejudge:
-        # 修正判据后重判：复用已有答案，绝不重新生成，保证对比的答案是同一批。
         data = json.loads(OUT.read_text(encoding="utf-8"))
         for r in data["results"]:
             if r.get("status") != "done":
@@ -208,7 +181,7 @@ def main():
             rec.update(status="error", error=f"{type(e).__name__}: {e}")
             print(f"        [ERROR] {e}")
         results.append(rec)
-        save(results, questions)  # 单题完成即写盘
+        save(results, questions)
 
     s = summarize(results)
     print("\n" + "=" * 70)
