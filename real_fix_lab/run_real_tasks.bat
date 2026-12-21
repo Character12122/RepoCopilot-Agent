@@ -8,5 +8,17 @@ echo.
 echo === R2 ===
 "%PY%" repair_agent.py R2
 echo.
-echo done, see results folder
+echo === R3 ===
+"%PY%" repair_agent.py R3
+echo.
+echo === R4 ===
+"%PY%" repair_agent.py R4
+echo.
+echo === R5 ===
+"%PY%" repair_agent.py R5
+echo.
+echo === R6 ===
+"%PY%" repair_agent.py R6
+echo.
+echo done, see results
 pause

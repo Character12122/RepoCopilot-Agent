@@ -1,0 +1,19 @@
+{
+  "task_id": "R2",
+  "mode": "one_shot",
+  "run_tag": "ab",
+  "repo": "pallets/itsdangerous",
+  "fix_commit": "526b1ea02934f529606dcbf3c3340ab429dcde04",
+  "result": "PASSED",
+  "baseline_red": true,
+  "turns": 4,
+  "total_tokens": 8521,
+  "elapsed_ms": 3570,
+  "changed_files": [
+    {
+      "file": "timed.py",
+      "matches_author_fix": false
+    }
+  ],
+  "oracle": "pytest (author's test, real commit)"
+}

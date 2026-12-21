@@ -1,0 +1,129 @@
+commit 910a7a94ee88b15d0677f65ed87d7ccbbd998048
+Author: David Lord <davidism@gmail.com>
+Date: 2020-04-17 09:05:54 -0700
+Subject: datetimes are timezone-aware utc
+
+
+diff --git a/CHANGES.rst b/CHANGES.rst
+index 9616399..feab627 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -4,6 +4,9 @@ Version 2.0.0
+ Unreleased
+ 
+ -   Drop support for Python 2 and 3.5.
++-   ``datetime`` values are timezone-aware with ``timezone.utc``. Code
++    using ``TimestampSigner.unsign(return_timestamp=True)`` or
++    ``BadTimeSignature.date_signed`` may need to change. :issue:`150`
+ 
+ 
+ Version 1.1.0
+diff --git a/src/itsdangerous/exc.py b/src/itsdangerous/exc.py
+index 594aad6..8c9021d 100644
+--- a/src/itsdangerous/exc.py
++++ b/src/itsdangerous/exc.py
+@@ -41,6 +41,9 @@ class BadTimeSignature(BadSignature):
+         #: signature was created. This can be helpful in order to
+         #: tell the user how long a link has been gone stale.
+         #:
++        #: .. versionchanged:: 2.0
++        #:     The datetime value is timezone-aware rather than naive.
++        #:
+         #: .. versionadded:: 0.14
+         self.date_signed = date_signed
+ 
+diff --git a/src/itsdangerous/jws.py b/src/itsdangerous/jws.py
+index a0d478b..27ee140 100644
+--- a/src/itsdangerous/jws.py
++++ b/src/itsdangerous/jws.py
+@@ -1,6 +1,7 @@
+ import hashlib
+ import time
+ from datetime import datetime
++from datetime import timezone
+ from decimal import Decimal
+ from numbers import Real
+ 
+@@ -230,10 +231,18 @@ class TimedJSONWebSignatureSerializer(JSONWebSignatureSerializer):
+         return payload
+ 
+     def get_issue_date(self, header):
++        """If the header contains the ``iat`` field, return the date the
++        signature was issued, as a timezone-aware
++        :class:`datetime.datetime` in UTC.
++
++        .. versionchanged:: 2.0
++            The timestamp is returned as a timezone-aware ``datetime``
++            in UTC rather than a naive ``datetime`` assumed to be UTC.
++        """
+         rv = header.get("iat")
+ 
+         if isinstance(rv, (Real, Decimal)):
+-            return datetime.utcfromtimestamp(int(rv))
++            return datetime.fromtimestamp(int(rv), tz=timezone.utc)
+ 
+     def now(self):
+         return int(time.time())
+diff --git a/src/itsdangerous/timed.py b/src/itsdangerous/timed.py
+index 9cf57a1..2ae0261 100644
+--- a/src/itsdangerous/timed.py
++++ b/src/itsdangerous/timed.py
+@@ -1,5 +1,6 @@
+ import time
+ from datetime import datetime
++from datetime import timezone
+ 
+ from .encoding import base64_decode
+ from .encoding import base64_encode
+@@ -27,10 +28,14 @@ class TimestampSigner(Signer):
+         return int(time.time())
+ 
+     def timestamp_to_datetime(self, ts):
+-        """Used to convert the timestamp from :meth:`get_timestamp` into
+-        a datetime object.
++        """Convert the timestamp from :meth:`get_timestamp` into an
++        aware :class`datetime.datetime` in UTC.
++
++        .. versionchanged:: 2.0
++            The timestamp is returned as a timezone-aware ``datetime``
++            in UTC rather than a naive ``datetime`` assumed to be UTC.
+         """
+-        return datetime.utcfromtimestamp(ts)
++        return datetime.fromtimestamp(ts, tz=timezone.utc)
+ 
+     def sign(self, value):
+         """Signs the given string and also attaches time information."""
+@@ -44,8 +49,12 @@ class TimestampSigner(Signer):
+         """Works like the regular :meth:`.Signer.unsign` but can also
+         validate the time. See the base docstring of the class for
+         the general behavior. If ``return_timestamp`` is ``True`` the
+-        timestamp of the signature will be returned as a naive
++        timestamp of the signature will be returned as an aware
+         :class:`datetime.datetime` object in UTC.
++
++        .. versionchanged:: 2.0
++            The timestamp is returned as a timezone-aware ``datetime``
++            in UTC rather than a naive ``datetime`` assumed to be UTC.
+         """
+         try:
+             result = super().unsign(value)
+diff --git a/tests/test_itsdangerous/test_timed.py b/tests/test_itsdangerous/test_timed.py
+index 84c840d..68a8c74 100644
+--- a/tests/test_itsdangerous/test_timed.py
++++ b/tests/test_itsdangerous/test_timed.py
+@@ -1,5 +1,6 @@
+ from datetime import datetime
+ from datetime import timedelta
++from datetime import timezone
+ from functools import partial
+ 
+ import pytest
+@@ -17,7 +18,7 @@ from test_itsdangerous.test_signer import TestSigner
+ class FreezeMixin:
+     @pytest.fixture()
+     def ts(self):
+-        return datetime(2011, 6, 24, 0, 9, 5)
++        return datetime(2011, 6, 24, 0, 9, 5, tzinfo=timezone.utc)
+ 
+     @pytest.fixture(autouse=True)
+     def freeze(self, ts):

@@ -67,16 +67,22 @@
 
 ## 真实 commit 上的修复评测
 
-上一层自己出题自己判卷。这一层把判据换成外部真值：任务来自真实开源项目 pallets/itsdangerous 的历史 commit，bug 是父提交里真实存在过的代码，测试是原作者写的，issue 来自原提交。扫描全部 677 个提交，筛出"父提交源码 + 修复提交测试 → 红，修复提交源码 + 测试 → 绿"的可复现单元，取 2 个做第一批。commit sha 可去 GitHub 核对。
+bug 和测试都取自 pallets/itsdangerous 的历史提交。扫全部 677 个提交，筛"父提交源码 + 修复提交测试 → 红，修复提交源码 + 测试 → 绿"的可复现单元，6 个通过，全收，没挑。commit sha 可去 GitHub 核对。
 
-| 任务 | 真实 commit | 作者 | issue |
-|------|-------------|------|-------|
-| R1 | c30678d1 | Zach Hugnou | 未来时间戳应被拒绝（issue #126） |
-| R2 | 526b1ea0 | David Lord | date_signed 应是 datetime 不是 int |
+| 任务 | commit | 作者 | bug | 文件数 | Pass@1 |
+|------|--------|------|------|--------|--------|
+| R1 | c30678d1 | Zach Hugnou | 未来时间戳未被拒绝 | 1 | 1.00 |
+| R2 | 526b1ea0 | David Lord | date_signed 是 int | 1 | 1.00 |
+| R3 | 177196d3 | David Lord | Windows 上 malformed 时间抛 OSError | 1 | 1.00 |
+| R4 | 6c58e969 | Armin Ronacher | TimedSerializer 不走 fallback signer | 1 | 0.67 |
+| R5 | f966a62e | Armin Ronacher | Serializer 不支持 fallback_signers | 2 | 0.67 |
+| R6 | 910a7a94 | David Lord | 时间不是 timezone-aware | 3 | 1.00 |
 
-agent 复用同一套 4 工具 + 状态机，白名单只有真实 bug 所在的源码文件，oracle 是 pytest。两次都 3 轮通过：R1 6346 tokens / 约 3.0s，R2 6736 tokens / 约 3.5s，测试先红后绿。R1 里 agent 自己定位到 `age < 0` 缺失并补上 `SignatureExpired` 抛出，1 failed 变 97 passed。逐步日志在 `real_fix_lab/results/`，证据在 `real_fix_lab/tasks/<id>/evidence.txt`。双击 `real_fix_lab/run_real_tasks.bat` 复现。
+每任务 full 模式跑 3 次：合计 16/18，88.9%；Pass@3 六个全过。平均 5.3 轮、22718 tokens。两次 UNRESOLVED 都撞 12 轮上限（R4/R5 跨文件，反复定位耗光预算），不是逻辑错。
 
-局限：2 个任务、单文件小改动、无跨文件依赖；从历史筛任务天然偏向"测试能稳定复现"的一类，有选择偏差；agent 修复与作者语义一致但非逐字节相同，测试全绿、未碰测试文件；筛选方法写在 `scan_commits.py` 可复核。
+消融（每任务 1 次）：去掉检索 66.7%（4/6），一次性 patch 无失败恢复 50.0%（3/6），full 88.9%。失败恢复比检索值钱——去掉重试掉 39 个点，去掉检索掉 22 个点。白名单是工具层硬约束，越界改动 0；逐字节还原作者写法只有 16.7%，agent 多用语义等价写法，测试全绿、未碰测试文件。
+
+局限：6 个任务、单库、改动不大，R5/R6 才 2-3 个文件；从历史筛偏向"测试稳定复现"的那类 bug，commit 是我选的，出题人这层没完全去掉；每任务 3 次采样，样本小，Pass@1 别当统计结论。筛法在 `scan_commits.py`，证据在 `tasks/<id>/evidence.txt`，汇总在 `results/eval_summary.json`。双击 `real_fix_lab/run_real_tasks.bat` 复现。
 
 ## 能力
 
@@ -90,7 +96,7 @@ agent 复用同一套 4 工具 + 状态机，白名单只有真实 bug 所在的
 | 查询改写 | 指代追问先结合历史补成自包含查询 |
 | 评测 | 检索/拒答指标 + 答案层盲评，改动先跑评测 |
 | 代码修复闭环 | 4 工具 + Plan/Edit/Test/Reflect，测试 oracle 判对错，失败恢复 + 回滚 |
-| 真实 commit 评测 | 从开源项目历史挖 bug-fix 单元，bug 与测试都来自真实提交 |
+| 真实 commit 评测 | 6 个真实 bug-fix 单元，bug 与测试来自作者提交；多次采样 + 消融 |
 
 ## 怎么跑
 
@@ -130,15 +136,18 @@ repair_lab/           独立靶场：注入 bug + 测试 oracle + 修复 agent
   results/run_log_success.jsonl  一次成功运行的完整日志
 
 real_fix_lab/         真实 commit 修复评测（外部真值）
-  tasks.json          任务定义：真实 commit sha / issue / 白名单 / 测试
-  tasks/<id>/bug/     父提交的完整源码树（真实 bug 态）
-  tasks/<id>/fix/     修复提交的源码树（作者原版，用于核对）
+  tasks.json          6 个任务：commit sha / issue / 白名单 / 测试
+  tasks/<id>/bug|fix/ 父提交（bug）与修复提交（作者原版）完整源码树
   tasks/<id>/evidence.txt  真实 commit message + 作者 + 日期 + diff
-  repair_agent.py     泛化修复 agent，接受任务 id
+  repair_agent.py     run_task(task, mode)，full/无检索/一次性 patch
+  eval_batch.py       批量评测：3 次采样 + 两种消融
+  recompute_metrics.py 从 run 结果重算指标
+  verify_red_green.py 验证每个任务红绿有效
+  scan_commits.py     红绿单元筛选方法
   extract_tasks.py    从第三方仓库历史提取自包含快照
-  scan_commits.py     红绿单元筛选方法（可复核）
   run_real_tasks.bat  双击跑全部任务
-  results/            每个任务的日志与汇总
+  results/eval_summary.json  评测汇总
+  results/eval/       每次 run 的日志与结果
 ```
 
 </details>
@@ -153,4 +162,5 @@ real_fix_lab/         真实 commit 修复评测（外部真值）
 - 修复层不用 LLM judge：问答层的 judge 有自评风险，修复有测试这个外部 oracle，判据更硬。但 bug 自己注入、测试自己写，只证明闭环通，不证明通用修复力。
 - 靶场嵌套 git 已拆掉：原来 rollback 靠 `git checkout`，GitHub 上却只显示空指针；改成注入脚本重建基线后，既能进主仓库跟踪，又能无 git 回滚。
 - 真实 commit 层解决的是判据自评，不是全部：bug 和测试来自作者，但任务是我从历史里筛的，筛选偏好写在 scan_commits.py。要彻底去掉"出题人"角色，得用别人的现成 benchmark（如 SWE-bench）或盲测，这一步还没做。
+- 消融给的是部件贡献，不是因果：无检索组轮数反而少（全文一次性给），但 STALLED 多；一次性 patch 掉得最狠。样本小，方向可读，数字别当定论。
 - 第三方仓库用 codeload 下载 + git 历史扫描拿到，只把自包含快照和证据进主仓库，完整第三方 git（1.7M）gitignore 掉，避免嵌套仓库。

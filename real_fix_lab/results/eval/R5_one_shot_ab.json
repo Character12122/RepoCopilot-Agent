@@ -1,0 +1,23 @@
+{
+  "task_id": "R5",
+  "mode": "one_shot",
+  "run_tag": "ab",
+  "repo": "pallets/itsdangerous",
+  "fix_commit": "f966a62e4c0031b885566b529cc33fe9f6ae9f18",
+  "result": "UNRESOLVED",
+  "baseline_red": true,
+  "turns": 8,
+  "total_tokens": 43780,
+  "elapsed_ms": 10336,
+  "changed_files": [
+    {
+      "file": "signer.py",
+      "matches_author_fix": false
+    },
+    {
+      "file": "serializer.py",
+      "matches_author_fix": false
+    }
+  ],
+  "oracle": "pytest (author's test, real commit)"
+}

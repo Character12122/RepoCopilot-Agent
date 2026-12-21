@@ -1,0 +1,19 @@
+{
+  "task_id": "R4",
+  "mode": "full",
+  "run_tag": "s1",
+  "repo": "pallets/itsdangerous",
+  "fix_commit": "6c58e969a513646c8e37260417929770a4ab1b67",
+  "result": "UNRESOLVED",
+  "baseline_red": true,
+  "turns": 12,
+  "total_tokens": 42778,
+  "elapsed_ms": 9800,
+  "changed_files": [
+    {
+      "file": "timed.py",
+      "matches_author_fix": false
+    }
+  ],
+  "oracle": "pytest (author's test, real commit)"
+}

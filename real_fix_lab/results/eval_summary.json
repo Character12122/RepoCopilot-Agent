@@ -1,0 +1,124 @@
+{
+  "repo": "pallets/itsdangerous",
+  "n_tasks": 6,
+  "samples_per_task_full": 3,
+  "per_task": {
+    "R1": {
+      "fix_commit": "c30678d1",
+      "files": 1,
+      "pass_at_1": 1.0,
+      "pass_at_3": 1,
+      "results": [
+        "PASSED",
+        "PASSED",
+        "PASSED"
+      ]
+    },
+    "R2": {
+      "fix_commit": "526b1ea0",
+      "files": 1,
+      "pass_at_1": 1.0,
+      "pass_at_3": 1,
+      "results": [
+        "PASSED",
+        "PASSED",
+        "PASSED"
+      ]
+    },
+    "R3": {
+      "fix_commit": "177196d3",
+      "files": 1,
+      "pass_at_1": 1.0,
+      "pass_at_3": 1,
+      "results": [
+        "PASSED",
+        "PASSED",
+        "PASSED"
+      ]
+    },
+    "R4": {
+      "fix_commit": "6c58e969",
+      "files": 1,
+      "pass_at_1": 0.667,
+      "pass_at_3": 1,
+      "results": [
+        "UNRESOLVED",
+        "PASSED",
+        "PASSED"
+      ]
+    },
+    "R5": {
+      "fix_commit": "f966a62e",
+      "files": 2,
+      "pass_at_1": 0.667,
+      "pass_at_3": 1,
+      "results": [
+        "UNRESOLVED",
+        "PASSED",
+        "PASSED"
+      ]
+    },
+    "R6": {
+      "fix_commit": "910a7a94",
+      "files": 3,
+      "pass_at_1": 1.0,
+      "pass_at_3": 1,
+      "results": [
+        "PASSED",
+        "PASSED",
+        "PASSED"
+      ]
+    }
+  },
+  "suites": {
+    "full": {
+      "suite": "full (3 samples/task)",
+      "n": 18,
+      "pass_rate": 0.889,
+      "mean_turns": 5.3,
+      "mean_tokens": 22718,
+      "failure_breakdown": {
+        "PASSED": 16,
+        "STALLED": 0,
+        "UNRESOLVED": 2,
+        "ONESHOT_FAIL": 0
+      },
+      "byte_exact_author_fix": 0.167,
+      "out_of_whitelist_edits": 0,
+      "whitelist_enforcement": "apply_patch rejects non-whitelisted paths (structural)"
+    },
+    "no_retrieval": {
+      "suite": "ablation: no retrieval",
+      "n": 6,
+      "pass_rate": 0.667,
+      "mean_turns": 2.5,
+      "mean_tokens": 10144,
+      "failure_breakdown": {
+        "PASSED": 4,
+        "STALLED": 2,
+        "UNRESOLVED": 0,
+        "ONESHOT_FAIL": 0
+      },
+      "byte_exact_author_fix": 0.0,
+      "out_of_whitelist_edits": 0,
+      "whitelist_enforcement": "apply_patch rejects non-whitelisted paths (structural)"
+    },
+    "one_shot": {
+      "suite": "ablation: one shot",
+      "n": 6,
+      "pass_rate": 0.5,
+      "mean_turns": 4.5,
+      "mean_tokens": 15428,
+      "failure_breakdown": {
+        "PASSED": 3,
+        "STALLED": 0,
+        "UNRESOLVED": 1,
+        "ONESHOT_FAIL": 2
+      },
+      "byte_exact_author_fix": 0.167,
+      "out_of_whitelist_edits": 0,
+      "whitelist_enforcement": "apply_patch rejects non-whitelisted paths (structural)"
+    }
+  },
+  "elapsed_ms": 199482
+}

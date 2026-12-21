@@ -1,0 +1,27 @@
+{
+  "task_id": "R6",
+  "mode": "full",
+  "run_tag": "s1",
+  "repo": "pallets/itsdangerous",
+  "fix_commit": "910a7a94ee88b15d0677f65ed87d7ccbbd998048",
+  "result": "PASSED",
+  "baseline_red": true,
+  "turns": 5,
+  "total_tokens": 25498,
+  "elapsed_ms": 4354,
+  "changed_files": [
+    {
+      "file": "exc.py",
+      "matches_author_fix": false
+    },
+    {
+      "file": "timed.py",
+      "matches_author_fix": false
+    },
+    {
+      "file": "jws.py",
+      "matches_author_fix": false
+    }
+  ],
+  "oracle": "pytest (author's test, real commit)"
+}
