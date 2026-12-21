@@ -1,0 +1,30 @@
+[
+  {
+    "id": "R1",
+    "repo": "pallets/itsdangerous",
+    "repo_url": "https://github.com/pallets/itsdangerous",
+    "fix_commit": "c30678d19e37011890e2374cca04f7789e101793",
+    "parent_commit": "1a9b8d1f9968eb248bda69f39d373a6330b692ba",
+    "commit_message": "don't allow timestamps from the future",
+    "issue": "TimestampSigner.unsign accepts signatures whose timestamp is in the future. A signature signed at time T and verified with max_age at a time earlier than T should be rejected as expired, but currently it is accepted. Reject signatures with a negative age (i.e. signed in the future) by raising SignatureExpired.",
+    "src_files": ["src/itsdangerous/timed.py"],
+    "test_files": ["tests/test_itsdangerous/test_timed.py"],
+    "test_node": "tests/test_itsdangerous/test_timed.py::TestTimestampSigner::test_future_age",
+    "author": "Zach Hugnou",
+    "year": 2019
+  },
+  {
+    "id": "R2",
+    "repo": "pallets/itsdangerous",
+    "repo_url": "https://github.com/pallets/itsdangerous",
+    "fix_commit": "526b1ea02934f529606dcbf3c3340ab429dcde04",
+    "parent_commit": "c30678d19e37011890e2374cca04f7789e101793",
+    "commit_message": "date_signed is datetime not int",
+    "issue": "When a BadTimeSignature or SignatureExpired is raised, the date_signed attribute should be a timezone-aware datetime, but for some error paths it is the raw integer timestamp. Convert the timestamp to a datetime before attaching it to the exception. Also ensure date_signed is None when the timestamp is missing or malformed.",
+    "src_files": ["src/itsdangerous/timed.py"],
+    "test_files": ["tests/test_itsdangerous/test_timed.py"],
+    "test_node": "tests/test_itsdangerous/test_timed.py",
+    "author": "David Lord",
+    "year": 2020
+  }
+]

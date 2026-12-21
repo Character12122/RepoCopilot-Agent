@@ -1,6 +1,6 @@
 # RepoCopilot-Lite
 
-两个 agent 能力，都落在同一个仓库上：一是把检索做成工具的代码问答（模型自己决定查几次、查什么，够了再答）；二是能实际改代码、跑测试验证的修复闭环。练手项目，把 agent 的核心零件接通并验证。
+三件递进的事，都落在同一个仓库上：把检索做成工具的代码问答（模型自己决定查几次、够了再答）；能改代码、跑测试验证的修复闭环；在真实开源 commit 上做的修复评测——bug 和测试都来自别人的提交，不是自己注入。练手项目，把 agent 的核心零件接通并验证。
 
 ## 演示
 
@@ -63,7 +63,20 @@
 
 一次成功运行：8 轮、3 次 patch、3 次跑测试、21808 tokens、约 5 秒，测试先红后绿。修复只改白名单文件、未碰测试文件；bigram 分支 agent 用了与原始等价的 for-loop 写法（非逐字节一致，但语义相同、测试全绿），另一次运行则是逐字节还原。rollback 用注入脚本恢复基线，不依赖 git。双击 `repair_lab/run_repair.bat` 复现。
 
-局限：3 个 bug 是注入的，证明闭环能跑通，不是通用修复能力；单文件、无跨文件依赖；bug 和 pytest 都是自己写的，有"出题人即判卷人"嫌疑，下一步用第三方仓库真实 commit 缓解。
+局限：3 个 bug 是注入的，证明闭环能跑通，不是通用修复能力；单文件、无跨文件依赖；bug 和 pytest 都是自己写的，有"出题人即判卷人"嫌疑。下一层用真实 commit 解决。
+
+## 真实 commit 上的修复评测
+
+上一层自己出题自己判卷。这一层把判据换成外部真值：任务来自真实开源项目 pallets/itsdangerous 的历史 commit，bug 是父提交里真实存在过的代码，测试是原作者写的，issue 来自原提交。扫描全部 677 个提交，筛出"父提交源码 + 修复提交测试 → 红，修复提交源码 + 测试 → 绿"的可复现单元，取 2 个做第一批。commit sha 可去 GitHub 核对。
+
+| 任务 | 真实 commit | 作者 | issue |
+|------|-------------|------|-------|
+| R1 | c30678d1 | Zach Hugnou | 未来时间戳应被拒绝（issue #126） |
+| R2 | 526b1ea0 | David Lord | date_signed 应是 datetime 不是 int |
+
+agent 复用同一套 4 工具 + 状态机，白名单只有真实 bug 所在的源码文件，oracle 是 pytest。两次都 3 轮通过：R1 6346 tokens / 约 3.0s，R2 6736 tokens / 约 3.5s，测试先红后绿。R1 里 agent 自己定位到 `age < 0` 缺失并补上 `SignatureExpired` 抛出，1 failed 变 97 passed。逐步日志在 `real_fix_lab/results/`，证据在 `real_fix_lab/tasks/<id>/evidence.txt`。双击 `real_fix_lab/run_real_tasks.bat` 复现。
+
+局限：2 个任务、单文件小改动、无跨文件依赖；从历史筛任务天然偏向"测试能稳定复现"的一类，有选择偏差；agent 修复与作者语义一致但非逐字节相同，测试全绿、未碰测试文件；筛选方法写在 `scan_commits.py` 可复核。
 
 ## 能力
 
@@ -77,6 +90,7 @@
 | 查询改写 | 指代追问先结合历史补成自包含查询 |
 | 评测 | 检索/拒答指标 + 答案层盲评，改动先跑评测 |
 | 代码修复闭环 | 4 工具 + Plan/Edit/Test/Reflect，测试 oracle 判对错，失败恢复 + 回滚 |
+| 真实 commit 评测 | 从开源项目历史挖 bug-fix 单元，bug 与测试都来自真实提交 |
 
 ## 怎么跑
 
@@ -114,6 +128,17 @@ repair_lab/           独立靶场：注入 bug + 测试 oracle + 修复 agent
   tests/test_target.py  三个 pytest，修前红修后绿
   run_repair.bat      双击复现
   results/run_log_success.jsonl  一次成功运行的完整日志
+
+real_fix_lab/         真实 commit 修复评测（外部真值）
+  tasks.json          任务定义：真实 commit sha / issue / 白名单 / 测试
+  tasks/<id>/bug/     父提交的完整源码树（真实 bug 态）
+  tasks/<id>/fix/     修复提交的源码树（作者原版，用于核对）
+  tasks/<id>/evidence.txt  真实 commit message + 作者 + 日期 + diff
+  repair_agent.py     泛化修复 agent，接受任务 id
+  extract_tasks.py    从第三方仓库历史提取自包含快照
+  scan_commits.py     红绿单元筛选方法（可复核）
+  run_real_tasks.bat  双击跑全部任务
+  results/            每个任务的日志与汇总
 ```
 
 </details>
@@ -127,3 +152,5 @@ repair_lab/           独立靶场：注入 bug + 测试 oracle + 修复 agent
 - `deepseek-flash` 在本账号返回空字符串，改用 `deepseek-chat`。
 - 修复层不用 LLM judge：问答层的 judge 有自评风险，修复有测试这个外部 oracle，判据更硬。但 bug 自己注入、测试自己写，只证明闭环通，不证明通用修复力。
 - 靶场嵌套 git 已拆掉：原来 rollback 靠 `git checkout`，GitHub 上却只显示空指针；改成注入脚本重建基线后，既能进主仓库跟踪，又能无 git 回滚。
+- 真实 commit 层解决的是判据自评，不是全部：bug 和测试来自作者，但任务是我从历史里筛的，筛选偏好写在 scan_commits.py。要彻底去掉"出题人"角色，得用别人的现成 benchmark（如 SWE-bench）或盲测，这一步还没做。
+- 第三方仓库用 codeload 下载 + git 历史扫描拿到，只把自包含快照和证据进主仓库，完整第三方 git（1.7M）gitignore 掉，避免嵌套仓库。

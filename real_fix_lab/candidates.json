@@ -1,0 +1,236 @@
+[
+  {
+    "sha": "7f4dcf83a07bb3d53f4e0e65ef1b43327b4cca90",
+    "parent": "93ae366874bbd4f69d90495c45b2cd336387496c",
+    "message": "access sha1 lazily",
+    "src_files": [
+      "src/itsdangerous/signer.py"
+    ],
+    "test_files": [
+      "tests/test_itsdangerous/test_serializer.py"
+    ],
+    "added_lines": 15,
+    "red_ok": true,
+    "red_kind": "collection_error",
+    "green_ok": true,
+    "red_tail": [
+      "ERROR tests/test_itsdangerous/test_serializer.py",
+      "!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!",
+      "1 error in 0.15s"
+    ],
+    "green_tail": [
+      ".........................................                                [100%]",
+      "41 passed in 0.09s"
+    ]
+  },
+  {
+    "sha": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+    "parent": "37f09970fa32a330a6660ded3abdb264086531b5",
+    "message": "catch OSError on Windows",
+    "src_files": [
+      "src/itsdangerous/timed.py"
+    ],
+    "test_files": [
+      "tests/test_itsdangerous/test_timed.py"
+    ],
+    "added_lines": 3,
+    "red_ok": true,
+    "red_kind": "test_failed",
+    "green_ok": true,
+    "red_tail": [
+      "=========================== short test summary info ===========================",
+      "FAILED tests/test_itsdangerous/test_timed.py::TestTimestampSigner::test_malformed_future_timestamp",
+      "1 failed, 100 passed in 0.40s"
+    ],
+    "green_tail": [
+      "........................................................................ [ 71%]",
+      ".............................                                            [100%]",
+      "101 passed in 0.40s"
+    ]
+  },
+  {
+    "sha": "526b1ea02934f529606dcbf3c3340ab429dcde04",
+    "parent": "b11475aa0e1534f1fe7736d56140d81e872b1f5f",
+    "message": "date_signed is datetime not int",
+    "src_files": [
+      "src/itsdangerous/timed.py"
+    ],
+    "test_files": [
+      "tests/test_itsdangerous/test_timed.py"
+    ],
+    "added_lines": 18,
+    "red_ok": true,
+    "red_kind": "test_failed",
+    "green_ok": true,
+    "red_tail": [
+      "=========================== short test summary info ===========================",
+      "FAILED tests/test_itsdangerous/test_timed.py::TestTimestampSigner::test_sig_error_date_signed",
+      "1 failed, 97 passed in 0.43s"
+    ],
+    "green_tail": [
+      "........................................................................ [ 73%]",
+      "..........................                                               [100%]",
+      "98 passed in 0.39s"
+    ]
+  },
+  {
+    "sha": "53f34c9a8fed28aa0f58502001ed2d75d23d3104",
+    "parent": "981ade6e73ff9ce420aa29143039de0aaccb9770",
+    "message": "deprecate jws",
+    "src_files": [
+      "src/itsdangerous/jws.py"
+    ],
+    "test_files": [
+      "tests/test_itsdangerous/test_jws.py"
+    ],
+    "added_lines": 34,
+    "red_ok": true,
+    "red_kind": "test_failed",
+    "green_ok": true,
+    "red_tail": [
+      "ERROR tests/test_itsdangerous/test_jws.py::TestTimedJWSSerializer::test_invalid_exp[-1]",
+      "ERROR tests/test_itsdangerous/test_jws.py::TestTimedJWSSerializer::test_invalid_iat",
+      "13 failed, 62 passed, 48 errors in 0.56s"
+    ],
+    "green_tail": [
+      "........................................................................ [ 58%]",
+      "...................................................                      [100%]",
+      "123 passed in 0.52s"
+    ]
+  },
+  {
+    "sha": "c30678d19e37011890e2374cca04f7789e101793",
+    "parent": "1a9b8d1f9968eb248bda69f39d373a6330b692ba",
+    "message": "don't allow timestamps from the future",
+    "src_files": [
+      "src/itsdangerous/timed.py"
+    ],
+    "test_files": [
+      "tests/test_itsdangerous/test_timed.py"
+    ],
+    "added_lines": 17,
+    "red_ok": true,
+    "red_kind": "test_failed",
+    "green_ok": true,
+    "red_tail": [
+      "=========================== short test summary info ===========================",
+      "FAILED tests/test_itsdangerous/test_timed.py::TestTimestampSigner::test_future_age",
+      "1 failed, 96 passed in 0.39s"
+    ],
+    "green_tail": [
+      "........................................................................ [ 74%]",
+      ".........................                                                [100%]",
+      "97 passed in 0.37s"
+    ]
+  },
+  {
+    "sha": "910a7a94ee88b15d0677f65ed87d7ccbbd998048",
+    "parent": "3703fbdedd13b2630dd9be75a3638408c193765d",
+    "message": "datetimes are timezone-aware utc",
+    "src_files": [
+      "src/itsdangerous/exc.py",
+      "src/itsdangerous/jws.py",
+      "src/itsdangerous/timed.py"
+    ],
+    "test_files": [
+      "tests/test_itsdangerous/test_timed.py"
+    ],
+    "added_lines": 31,
+    "red_ok": true,
+    "red_kind": "test_failed",
+    "green_ok": true,
+    "red_tail": [
+      "FAILED tests/test_itsdangerous/test_timed.py::TestTimedSerializer::test_max_age",
+      "FAILED tests/test_itsdangerous/test_timed.py::TestTimedSerializer::test_return_payload",
+      "22 failed, 74 passed in 0.40s"
+    ],
+    "green_tail": [
+      "........................................................................ [ 75%]",
+      "........................                                                 [100%]",
+      "96 passed in 0.37s"
+    ]
+  },
+  {
+    "sha": "7104e55812bb4a75ccbe5efcf55ad2dc692a849f",
+    "parent": "228b7b1b2f26e98b82ae43aee1576cf5aa1322ea",
+    "message": "apply pyupgrade",
+    "src_files": [
+      "src/itsdangerous/_json.py",
+      "src/itsdangerous/exc.py",
+      "src/itsdangerous/serializer.py",
+      "src/itsdangerous/signer.py",
+      "src/itsdangerous/timed.py",
+      "src/itsdangerous/url_safe.py"
+    ],
+    "test_files": [
+      "tests/test_itsdangerous/test_encoding.py",
+      "tests/test_itsdangerous/test_serializer.py",
+      "tests/test_itsdangerous/test_signer.py",
+      "tests/test_itsdangerous/test_timed.py"
+    ],
+    "added_lines": 32,
+    "red_ok": true,
+    "red_kind": "test_failed",
+    "green_ok": false,
+    "red_tail": [
+      "FAILED tests/test_itsdangerous/test_timed.py::TestTimedSerializer::test_max_age",
+      "FAILED tests/test_itsdangerous/test_timed.py::TestTimedSerializer::test_return_payload",
+      "22 failed, 139 passed in 0.48s"
+    ],
+    "green_tail": [
+      "FAILED tests/test_itsdangerous/test_timed.py::TestTimedSerializer::test_max_age",
+      "FAILED tests/test_itsdangerous/test_timed.py::TestTimedSerializer::test_return_payload",
+      "22 failed, 139 passed in 0.44s"
+    ]
+  },
+  {
+    "sha": "6c58e969a513646c8e37260417929770a4ab1b67",
+    "parent": "f966a62e4c0031b885566b529cc33fe9f6ae9f18",
+    "message": "Added fallback signer support to timed serializer",
+    "src_files": [
+      "src/itsdangerous/timed.py"
+    ],
+    "test_files": [
+      "tests/test_itsdangerous/test_timed.py"
+    ],
+    "added_lines": 27,
+    "red_ok": true,
+    "red_kind": "test_failed",
+    "green_ok": true,
+    "red_tail": [
+      "=========================== short test summary info ===========================",
+      "FAILED tests/test_itsdangerous/test_timed.py::TestTimedSerializer::test_fallback_signers",
+      "1 failed, 91 passed, 23 warnings in 0.39s"
+    ],
+    "green_tail": [
+      "",
+      "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+      "92 passed, 24 warnings in 0.40s"
+    ]
+  },
+  {
+    "sha": "f966a62e4c0031b885566b529cc33fe9f6ae9f18",
+    "parent": "2ef8fe08c159de9f1232dbab86f8606aecd6392b",
+    "message": "Added fallback signers and switch back to sha1",
+    "src_files": [
+      "src/itsdangerous/serializer.py",
+      "src/itsdangerous/signer.py"
+    ],
+    "test_files": [
+      "tests/test_itsdangerous/test_serializer.py"
+    ],
+    "added_lines": 59,
+    "red_ok": true,
+    "red_kind": "test_failed",
+    "green_ok": true,
+    "red_tail": [
+      "=========================== short test summary info ===========================",
+      "FAILED tests/test_itsdangerous/test_serializer.py::TestSerializer::test_fallback_signers",
+      "1 failed, 36 passed in 0.08s"
+    ],
+    "green_tail": [
+      ".....................................                                    [100%]",
+      "37 passed in 0.07s"
+    ]
+  }
+]

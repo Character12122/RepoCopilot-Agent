@@ -15,7 +15,7 @@ git remote set-url origin https://github.com/Character12122/RepoCopilot-Agent.gi
 if errorlevel 1 goto fail
 git add -A
 if errorlevel 1 goto fail
-git commit -m "feat: qa agent + verifiable code-repair loop with test oracle"
+git commit -m "feat: real-commit repair eval with external test oracle"
 if errorlevel 1 goto skipcommit
 :push
 git push -u origin main

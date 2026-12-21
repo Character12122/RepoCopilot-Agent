@@ -1,0 +1,12 @@
+scanning 677 commits in E:\ai-test\third_party_probe
+[GREEN_OK/collection_error] 7f4dcf83 +15 | access sha1 lazily
+[GREEN_OK/test_failed] 177196d3 +3 | catch OSError on Windows
+[GREEN_OK/test_failed] 526b1ea0 +18 | date_signed is datetime not int
+[GREEN_OK/test_failed] 53f34c9a +34 | deprecate jws
+[GREEN_OK/test_failed] c30678d1 +17 | don't allow timestamps from the future
+[GREEN_OK/test_failed] 910a7a94 +31 | datetimes are timezone-aware utc
+[GREEN_FAIL/test_failed] 7104e558 +32 | apply pyupgrade
+[GREEN_OK/test_failed] 6c58e969 +27 | Added fallback signer support to timed serializer
+[GREEN_OK/test_failed] f966a62e +59 | Added fallback signers and switch back to sha1
+
+DONE: 8 reproducible red->green units -> E:\ai-test\real_fix_lab\candidates.json
