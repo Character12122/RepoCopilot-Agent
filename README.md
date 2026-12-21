@@ -1,6 +1,6 @@
 # RepoCopilot-Lite
 
-把检索做成工具的代码问答 agent。模型可以自己决定查几次还有查了什么，再agent loop 够了再答，而不是固定检索一次拼进 prompt。只是个练手项目，把 agent 的几个核心零件接通并验证。
+两个 agent 能力，都落在同一个仓库上：一是把检索做成工具的代码问答（模型自己决定查几次、查什么，够了再答）；二是能实际改代码、跑测试验证的修复闭环。练手项目，把 agent 的核心零件接通并验证。
 
 ## 演示
 
@@ -47,6 +47,24 @@
 
 局限：judge 与被测同为 DeepSeek，有自评风险；判的是"是否覆盖客观要点"而非打分，样本 19 题。abstain 判据修正过一次，用 `--rejudge` 对同一批答案重判，未重新生成、未挑题。唯一错题 A14 事实正确（多答了 `answer_eval.py` 也读 API_KEY，不在原题要点内），保留 FAIL。复现：`python answer_eval.py`。
 
+## 代码修复闭环
+
+问答层用 LLM judge 判对错，有自评风险。这一层换成可执行 oracle：测试通过即修对，不靠模型打分。
+
+`repair_lab/` 是独立靶场，从本仓库复制两份源文件注入 3 个 bug，配 3 个 pytest。修复 agent 只用 4 个工具（read_file / apply_patch / run_tests / rollback），按 Plan→Edit→Test→Reflect 循环：测试失败只回填报错摘要，连续两次同类错误就停。可改文件白名单只有 `retriever.py` 和 `memory.py`，测试文件只读。
+
+```
+读文件 -> patch char 分支 -> 测试仍红（bigram 还坏着）
+       -> patch bigram 分支 -> 测试仍红（memory 还坏着）
+       -> 读 memory.py -> patch -> 测试 3 passed
+```
+
+完整逐步日志见 `repair_lab/results/run_log_success.jsonl`。
+
+一次成功运行：8 轮、3 次 patch、3 次跑测试、21808 tokens、约 5 秒，测试先红后绿。修复只改白名单文件、未碰测试文件；bigram 分支 agent 用了与原始等价的 for-loop 写法（非逐字节一致，但语义相同、测试全绿），另一次运行则是逐字节还原。rollback 用注入脚本恢复基线，不依赖 git。双击 `repair_lab/run_repair.bat` 复现。
+
+局限：3 个 bug 是注入的，证明闭环能跑通，不是通用修复能力；单文件、无跨文件依赖；bug 和 pytest 都是自己写的，有"出题人即判卷人"嫌疑，下一步用第三方仓库真实 commit 缓解。
+
 ## 能力
 
 | 能力 | 实现 |
@@ -58,6 +76,7 @@
 | 会话外记忆 | 退出存 `session_memory.json`，启动恢复 |
 | 查询改写 | 指代追问先结合历史补成自包含查询 |
 | 评测 | 检索/拒答指标 + 答案层盲评，改动先跑评测 |
+| 代码修复闭环 | 4 工具 + Plan/Edit/Test/Reflect，测试 oracle 判对错，失败恢复 + 回滚 |
 
 ## 怎么跑
 
@@ -87,6 +106,14 @@ test.py           API 连通性测试
 answer_eval_set.json / answer_eval_result.json
 cross_session_demo.json / refusal_threshold.json
 session_memory.json（运行时生成，已 gitignore）
+
+repair_lab/           独立靶场：注入 bug + 测试 oracle + 修复 agent
+  repair_agent.py     4 工具 + 状态机 + 失败恢复 + JSONL 日志
+  setup_targets.py    从干净源重新注入 bug（相对路径，rollback 用）
+  target/             被修复的代码副本（当前 bug 态）
+  tests/test_target.py  三个 pytest，修前红修后绿
+  run_repair.bat      双击复现
+  results/run_log_success.jsonl  一次成功运行的完整日志
 ```
 
 </details>
@@ -98,3 +125,5 @@ session_memory.json（运行时生成，已 gitignore）
 - 语料分两份：问答用全量（要能答"项目自身实现"），拒答与检索评测排除基础设施文件（否则注释词污染分数）。
 - 会话记忆不把全部历史塞进 messages，否则 token 随轮数线性增长；最近 2 轮完整 + 更早摘要，token 恒定。
 - `deepseek-flash` 在本账号返回空字符串，改用 `deepseek-chat`。
+- 修复层不用 LLM judge：问答层的 judge 有自评风险，修复有测试这个外部 oracle，判据更硬。但 bug 自己注入、测试自己写，只证明闭环通，不证明通用修复力。
+- 靶场嵌套 git 已拆掉：原来 rollback 靠 `git checkout`，GitHub 上却只显示空指针；改成注入脚本重建基线后，既能进主仓库跟踪，又能无 git 回滚。
